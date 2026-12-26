@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WisdomWords — LSTM Powered Quote Assistant</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400;1,500;1,600&family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,400;1,500;1,600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <div class="starfield" aria-hidden="true"></div>
+  <div class="nebula-glow" aria-hidden="true"></div>
+
+  <div class="page-shell">
+    <!-- ========== HERO HEADER ========== -->
+    <header class="hero">
+      <img
+        src="{{ url_for('static', filename='images/hero_einstein.png') }}"
+        alt="Albert Einstein with E=mc²"
+        class="hero-portrait hero-portrait-left"
+        aria-hidden="true"
+      />
+      <img
+        src="{{ url_for('static', filename='images/hero_hawking.png') }}"
+        alt="Stephen Hawking with glowing atom"
+        class="hero-portrait hero-portrait-right"
+        aria-hidden="true"
+      />
+
+      <div class="hero-top">
+        <a href="#home" class="brand" id="brandHome" aria-label="WisdomWords Home">
+          <svg class="atom-icon brand-atom" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <ellipse cx="32" cy="32" rx="26" ry="10.5" transform="rotate(0 32 32)" stroke="url(#goldGrad)" stroke-width="2.2" />
+            <ellipse cx="32" cy="32" rx="26" ry="10.5" transform="rotate(60 32 32)" stroke="url(#goldGrad)" stroke-width="2.2" />
+            <ellipse cx="32" cy="32" rx="26" ry="10.5" transform="rotate(120 32 32)" stroke="url(#goldGrad)" stroke-width="2.2" />
+            <circle cx="32" cy="32" r="4.6" fill="url(#goldGrad)" />
+            <defs>
+              <linearGradient id="goldGrad" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#f7e7b4" />
+                <stop offset="0.5" stop-color="#e5c473" />
+                <stop offset="1" stop-color="#b99043" />
+              </linearGradient>
+            </defs>
+          </svg>
+          <div class="brand-text">
+            <span class="brand-title">WisdomWords</span>
+            <span class="brand-subtitle">LSTM Powered Quote Assistant</span>
+          </div>
+        </a>
+
+        <nav class="top-nav" aria-label="Primary navigation">
+          <button class="nav-btn active" data-view="home" type="button">
+            <svg viewBox="0 0 24 24" fill="currentColor" class="nav-icon" aria-hidden="true">
+              <path d="M12 3.2 2.8 11h2.4v9.2h5.2v-5.7h3.2v5.7h5.2V11h2.4L12 3.2z" />
+            </svg>
+            <span>Home</span>
+          </button>
+          <button class="nav-btn" data-view="about" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="nav-icon" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <line x1="12" y1="10" x2="12" y2="16" />
+              <circle cx="12" cy="7.2" r="0.8" fill="currentColor" stroke="none" />
+            </svg>
+            <span>About</span>
+          </button>
+          <button class="nav-btn" data-view="quotes" type="button">
+            <svg viewBox="0 0 24 24" fill="currentColor" class="nav-icon" aria-hidden="true">
+              <path d="M11.2 6.2C9.6 5 7.4 4.4 4.5 4.6a1 1 0 0 0-.9 1v12.5a1 1 0 0 0 1.1 1c2.7-.2 4.9.3 6.5 1.5V6.2zm1.6 0v14.4c1.6-1.2 3.8-1.7 6.5-1.5a1 1 0 0 0 1.1-1V5.6a1 1 0 0 0-.9-1c-2.9-.2-5.1.4-6.7 1.6z" />
+            </svg>
+            <span>Quotes</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="hero-quote" id="heroQuote" title="Click for another inspiring quote">
+        <p class="hero-quote-text" id="heroQuoteText">
+          <span class="q-mark">“</span>The best way to predict the future<br />is to invent it.<span class="q-mark">”</span>
+        </p>
+        <p class="hero-quote-author" id="heroQuoteAuthor">— Alan Kay</p>
+      </div>
+    </header>
+
+    <!-- ========== MAIN CONTENT ========== -->
+    <main class="main-container">
+      <!-- HOME VIEW -->
+      <section class="view active" id="view-home" aria-label="Quote assistant workspace">
+        <div class="panels-grid">
+          <!-- LEFT CARD: NEXT WORD PREDICTOR -->
+          <article class="feature-card">
+            <div class="card-tab">
+              <svg class="tab-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M13.5 2 5 13h6l-1 9 9-11h-6l.5-9z" />
+              </svg>
+              <div class="tab-copy">
+                <h2>Next Word Predictor</h2>
+                <p>Get the most likely next word</p>
+              </div>
+            </div>
+
+            <div class="card-body">
+              <form class="pill-form" id="predictForm" autocomplete="off">
+                <span class="quill-lead" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M20.4 3.6c-3.4-.2-7.8 2.1-11 5.6-1.8 2-3.2 4.2-4 6.5l-2 4.7a.7.7 0 0 0 .9.9l4.7-2c2.3-.8 4.5-2.2 6.5-4 3.5-3.2 5.8-7.6 5.6-11a.7.7 0 0 0-.7-.7zM7.6 17.5l-1.8.8.8-1.8c.5-1.1 1.2-2.2 2-3.2l2.2 2.2c-1 .8-2.1 1.5-3.2 2z" />
+                  </svg>
+                </span>
+                <input
+                  type="text"
+                  id="predictInput"
+                  class="pill-input"
+                  placeholder="Enter your sentence..."
+                  aria-label="Enter your sentence for real-time next word prediction"
+                  spellcheck="false"
+                />
+                <button type="submit" class="action-btn" id="predictBtn">
+                  <svg viewBox="0 0 24 24" fill="currentColor" class="btn-sparkle" aria-hidden="true">
+                    <path d="M12 2.5 14 9l6.5 2-6.5 2L12 19.5 10 13 3.5 11 10 9l2-6.5zM18.5 3l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2zM5.5 15l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8z" />
+                  </svg>
+                  <span>Predict</span>
+                </button>
+              </form>
+
+              <div class="hint-row">
+                <button type="button" class="example-trigger" id="predictExample">
+                  <svg viewBox="0 0 24 24" fill="currentColor" class="bulb-icon" aria-hidden="true">
+                    <path d="M12 2a7 7 0 0 0-4.3 12.5c.6.5 1 1.2 1.2 2h6.2c.2-.8.6-1.5 1.2-2A7 7 0 0 0 12 2zm-2.5 16.5v1a1.5 1.5 0 0 0 1.5 1.5h2a1.5 1.5 0 0 0 1.5-1.5v-1h-5z" />
+                  </svg>
+                  <span class="hint-label">Example:</span>
+                  <span class="hint-quote">“Science is”</span>
+                </button>
+                <span class="live-status" id="liveStatus" title="Predictions update live as you type">
+                  <span class="live-dot"></span>
+                  <span id="liveStatusText">Real-time</span>
+                </span>
+              </div>
+
+              <div class="suggestions-panel">
+                <div class="suggestions-header">
+                  <span class="suggestions-title">
+                    <svg viewBox="0 0 24 24" fill="currentColor" class="star-icon" aria-hidden="true">
+                      <path d="M12 2.5l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.3l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9L12 2.5z" />
+                    </svg>
+                    <span>Top Suggestions</span>
+                    <span class="mode-tag" id="modeTag" hidden>Completion</span>
+                  </span>
+                  <span class="confidence-label">Confidence</span>
+                </div>
+
+                <ul class="suggestions-list" id="suggestionsList" role="listbox" aria-label="Next word suggestions">
+                  <!-- Populated live by app.js -->
+                </ul>
+              </div>
+
+              <div class="card-footer-actions">
+                <button type="button" class="gold-pill-btn" id="clearPredictBtn">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" class="pill-btn-icon" aria-hidden="true">
+                    <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                    <polyline points="21 3 21 9 15 9" />
+                  </svg>
+                  <span>Clear</span>
+                </button>
+              </div>
+            </div>
+          </article>
+
+          <!-- RIGHT CARD: TEXT GENERATOR -->
+          <article class="feature-card">
+            <div class="card-tab card-tab-right">
+              <svg class="tab-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M14.7 6.3 17.7 9.3 6.5 20.5a1.6 1.6 0 0 1-2.3 0l-.7-.7a1.6 1.6 0 0 1 0-2.3L14.7 6.3zm2.1-3.1.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8.8-1.9zM6 3l.6 1.4L8 5l-1.4.6L6 7l-.6-1.4L4 5l1.4-.6L6 3zm14 10 .6 1.4L22 15l-1.4.6L20 17l-.6-1.4L18 15l1.4-.6L20 13z" />
+              </svg>
+              <div class="tab-copy">
+                <h2>Text Generator</h2>
+                <p>Generate a complete quote</p>
+              </div>
+            </div>
+
+            <div class="card-body">
+              <form class="pill-form" id="generateForm" autocomplete="off">
+                <span class="quill-lead" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M20.4 3.6c-3.4-.2-7.8 2.1-11 5.6-1.8 2-3.2 4.2-4 6.5l-2 4.7a.7.7 0 0 0 .9.9l4.7-2c2.3-.8 4.5-2.2 6.5-4 3.5-3.2 5.8-7.6 5.6-11a.7.7 0 0 0-.7-.7zM7.6 17.5l-1.8.8.8-1.8c.5-1.1 1.2-2.2 2-3.2l2.2 2.2c-1 .8-2.1 1.5-3.2 2z" />
+                  </svg>
+                </span>
+                <input
+                  type="text"
+                  id="generateInput"
+                  class="pill-input"
+                  placeholder="Enter a topic or starting phrase..."
+                  aria-label="Enter a topic or starting phrase to generate a complete quote"
+                  spellcheck="false"
+                />
+                <button type="submit" class="action-btn" id="generateBtn">
+                  <svg viewBox="0 0 24 24" fill="currentColor" class="btn-sparkle" aria-hidden="true">
+                    <path d="M14.7 6.3 17.7 9.3 6.5 20.5a1.6 1.6 0 0 1-2.3 0l-.7-.7a1.6 1.6 0 0 1 0-2.3L14.7 6.3zm2.1-3.1.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8.8-1.9z" />
+                  </svg>
+                  <span>Generate</span>
+                </button>
+              </form>
+
+              <div class="hint-row">
+                <button type="button" class="example-trigger" id="generateExample">
+                  <svg viewBox="0 0 24 24" fill="currentColor" class="bulb-icon" aria-hidden="true">
+                    <path d="M12 2a7 7 0 0 0-4.3 12.5c.6.5 1 1.2 1.2 2h6.2c.2-.8.6-1.5 1.2-2A7 7 0 0 0 12 2zm-2.5 16.5v1a1.5 1.5 0 0 0 1.5 1.5h2a1.5 1.5 0 0 0 1.5-1.5v-1h-5z" />
+                  </svg>
+                  <span class="hint-label">Example:</span>
+                  <span class="hint-quote">“On the importance of knowledge”</span>
+                </button>
+                <label class="length-pill" title="Number of words to generate">
+                  <span>Words:</span>
+                  <select id="genLengthSelect" aria-label="Number of words to generate">
+                    <option value="12">12</option>
+                    <option value="16" selected>16</option>
+                    <option value="22">22</option>
+                    <option value="28">28</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="parchment-card" id="parchmentCard">
+                <div class="parchment-header">
+                  <span class="parchment-label">
+                    <svg viewBox="0 0 24 24" fill="currentColor" class="parchment-sparkle" aria-hidden="true">
+                      <path d="M12 2.5 14 9l6.5 2-6.5 2L12 19.5 10 13 3.5 11 10 9l2-6.5zM18.5 3l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z" />
+                    </svg>
+                    <span>Generated Quote</span>
+                  </span>
+                  <button type="button" class="copy-btn" id="copyQuoteBtn" title="Copy quote" aria-label="Copy generated quote">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                      <rect x="9" y="9" width="11" height="11" rx="2" />
+                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                    </svg>
+                  </button>
+                </div>
+
+                <div class="parchment-body">
+                  <blockquote class="generated-quote-text" id="generatedQuoteText">
+                    “Knowledge is the key to progress,<br />and curiosity is the engine of discovery.”
+                  </blockquote>
+                  <p class="generated-quote-attr" id="generatedQuoteAttr">— Inspired by great minds</p>
+                </div>
+              </div>
+
+              <div class="card-footer-actions card-footer-dual">
+                <button type="button" class="gold-pill-btn" id="regenerateBtn">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" class="pill-btn-icon" aria-hidden="true">
+                    <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                    <polyline points="21 3 21 9 15 9" />
+                  </svg>
+                  <span>Generate Again</span>
+                </button>
+                <button type="button" class="gold-pill-btn" id="downloadBtn">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" class="pill-btn-icon" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" />
+                    <line x1="12" y1="15" x2="12" y2="3" />
+                  </svg>
+                  <span>Download</span>
+                </button>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ABOUT VIEW -->
+      <section class="view" id="view-about" aria-label="About WisdomWords">
+        <article class="wide-card">
+          <div class="card-tab">
+            <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <line x1="12" y1="10" x2="12" y2="16" />
+              <circle cx="12" cy="7.2" r="0.9" fill="currentColor" stroke="none" />
+            </svg>
+            <div class="tab-copy">
+              <h2>About WisdomWords</h2>
+              <p>Inside the LSTM quote engine</p>
+            </div>
+          </div>
+          <div class="wide-card-body">
+            <div class="stats-grid">
+              <div class="stat-tile">
+                <span class="stat-value" id="statQuotes">{{ "{:,}".format(stats.total_quotes) }}</span>
+                <span class="stat-label">Quotes Trained</span>
+              </div>
+              <div class="stat-tile">
+                <span class="stat-value" id="statAuthors">{{ "{:,}".format(stats.total_authors) }}</span>
+                <span class="stat-label">Unique Authors</span>
+              </div>
+              <div class="stat-tile">
+                <span class="stat-value" id="statVocab">{{ "{:,}".format(stats.known_words) }}</span>
+                <span class="stat-label">Vocabulary Words</span>
+              </div>
+              <div class="stat-tile">
+                <span class="stat-value" id="statMaxLen">{{ stats.max_len }}</span>
+                <span class="stat-label">Max Sequence Length</span>
+              </div>
+            </div>
+
+            <div class="arch-section">
+              <h3>Neural Architecture</h3>
+              <div class="arch-flow">
+                <div class="arch-node">
+                  <strong>Input Tokens</strong>
+                  <span>Pre-padded to {{ stats.max_len }}</span>
+                </div>
+                <span class="arch-arrow">→</span>
+                <div class="arch-node">
+                  <strong>Embedding</strong>
+                  <span>{{ stats.vocab_size }} × {{ stats.embedding_dim }}</span>
+                </div>
+                <span class="arch-arrow">→</span>
+                <div class="arch-node">
+                  <strong>LSTM Layer</strong>
+                  <span>{{ stats.lstm_units }} hidden units</span>
+                </div>
+                <span class="arch-arrow">→</span>
+                <div class="arch-node">
+                  <strong>Dense Softmax</strong>
+                  <span>{{ stats.vocab_size }} probabilities</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="about-columns">
+              <div class="about-block">
+                <h3>Real-Time Keystroke Prediction</h3>
+                <p>
+                  WisdomWords executes the exact trained weights of <code>{{ stats.model_file }}</code> using a precomputed
+                  pre-padding state cache. Every keystroke evaluates in just a few milliseconds—offering top-5 next-word
+                  probabilities and smart prefix completions when you are mid-word.
+                </p>
+              </div>
+              <div class="about-block">
+                <h3>Creative Quote Generation</h3>
+                <p>
+                  Clicking <strong>Generate</strong> produces a coherent continuation using repetition-penalized decoding.
+                  Clicking <strong>Generate Again</strong> introduces controlled temperature sampling so you receive a fresh
+                  variation inspired by the dataset every time.
+                </p>
+              </div>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- QUOTES VIEW -->
+      <section class="view" id="view-quotes" aria-label="Quotes library">
+        <article class="wide-card">
+          <div class="card-tab">
+            <svg class="tab-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M11.2 6.2C9.6 5 7.4 4.4 4.5 4.6a1 1 0 0 0-.9 1v12.5a1 1 0 0 0 1.1 1c2.7-.2 4.9.3 6.5 1.5V6.2zm1.6 0v14.4c1.6-1.2 3.8-1.7 6.5-1.5a1 1 0 0 0 1.1-1V5.6a1 1 0 0 0-.9-1c-2.9-.2-5.1.4-6.7 1.6z" />
+            </svg>
+            <div class="tab-copy">
+              <h2>Quotes Library</h2>
+              <p>Explore the {{ "{:,}".format(stats.total_quotes) }} quotes in your dataset</p>
+            </div>
+          </div>
+          <div class="wide-card-body">
+            <div class="quotes-toolbar">
+              <div class="search-pill">
+                <input
+                  type="text"
+                  id="quoteSearchInput"
+                  placeholder="Search quotes or authors..."
+                  aria-label="Search quotes or authors"
+                />
+                <button type="button" class="action-btn" id="quoteSearchBtn">Search</button>
+              </div>
+              <div class="author-chips" id="authorChips">
+                <button type="button" class="chip active" data-author="">All</button>
+                {% for item in stats.top_authors[:6] %}
+                <button type="button" class="chip" data-author="{{ item.author }}">{{ item.author }}</button>
+                {% endfor %}
+              </div>
+            </div>
+
+            <div class="quotes-grid" id="quotesGrid">
+              <!-- Populated via /api/quotes -->
+            </div>
+
+            <div class="pagination-bar">
+              <button type="button" class="gold-pill-btn" id="prevPageBtn">← Previous</button>
+              <span class="page-info" id="pageInfo">Page 1</span>
+              <button type="button" class="gold-pill-btn" id="nextPageBtn">Next →</button>
+            </div>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <!-- ========== FOOTER ========== -->
+    <footer class="site-footer">
+      <div class="footer-content">
+        <svg class="atom-icon footer-atom" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <ellipse cx="32" cy="32" rx="26" ry="10.5" transform="rotate(0 32 32)" stroke="url(#goldGradFooter)" stroke-width="2.4" />
+          <ellipse cx="32" cy="32" rx="26" ry="10.5" transform="rotate(60 32 32)" stroke="url(#goldGradFooter)" stroke-width="2.4" />
+          <ellipse cx="32" cy="32" rx="26" ry="10.5" transform="rotate(120 32 32)" stroke="url(#goldGradFooter)" stroke-width="2.4" />
+          <circle cx="32" cy="32" r="4.6" fill="url(#goldGradFooter)" />
+          <defs>
+            <linearGradient id="goldGradFooter" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#f7e7b4" />
+              <stop offset="0.5" stop-color="#e5c473" />
+              <stop offset="1" stop-color="#b99043" />
+            </linearGradient>
+          </defs>
+        </svg>
+        <p class="footer-tagline">Explore. Predict. Generate.</p>
+      </div>
+    </footer>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
